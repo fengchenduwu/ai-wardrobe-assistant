@@ -328,7 +328,7 @@ function bindRandomInspiration() {
 
 /* ---------- 整套展示 + 单件调整 ---------- */
 function openOutfitBuilder(items, title) {
-  state.builder = { ids: items.map(function (g) { return g.id; }), title: title || '整套穿搭' };
+  state.builder = { ids: items.map(function (g) { return g.id; }), title: title || '整套穿搭', tryOn: '', generating: false };
   renderBuilder();
 }
 function builderItems() {
@@ -357,8 +357,14 @@ function renderBuilder() {
     return !present[c] && state.garments.some(function (g) { return g.category === c; });
   });
   var html = '<button class="close">✕</button><h2>' + esc(state.builder.title) + '</h2>' +
-    flatlayHtml(items) +
-    '<p class="muted">上面是整套平铺效果，下面每件可以单独换、拿掉，或加一件。</p>' +
+    (state.builder.tryOn
+      ? '<img src="' + state.builder.tryOn + '" alt="" style="width:100%;border-radius:18px;display:block">' +
+        '<p class="muted">AI 模特上身示意（按衣服名称和颜色生成，不是照片原样还原）。换了单件后点「重新生成」更新。</p>'
+      : flatlayHtml(items)) +
+    '<div class="btnrow"><button class="btn" id="builderTryOn"' + (state.builder.generating ? ' disabled' : '') + '>' +
+    (state.builder.generating ? '正在生成模特上身图…' : (state.builder.tryOn ? '重新生成模特上身图' : '生成模特上身效果')) +
+    '</button></div>' +
+    '<p class="muted">生成只把衣服的名称、颜色等文字描述发给外部 AI（智谱免费生图），不发你的照片。下面每件可以单独换、拿掉，或加一件。</p>' +
     items.map(function (g, idx) {
       var alts = state.garments.filter(function (x) {
         return x.category === g.category && state.builder.ids.indexOf(x.id) < 0;
@@ -412,6 +418,23 @@ function renderBuilder() {
       renderBuilder();
     };
   });
+  $('#builderTryOn').onclick = async function () {
+    if (!nativeSettings().hasKey) { toast('先到模特卡页的 AI 识别设置填智谱 Key'); return; }
+    state.builder.generating = true; renderBuilder();
+    var desc = builderItems().map(function (g) {
+      return (g.color || '') + (g.name || L.CATEGORY_LABELS[g.category]);
+    }).join('、');
+    var modelDesc = state.settings.modelNote ? state.settings.modelNote + '，' : '年轻女生，';
+    var heightDesc = state.settings.heightCm ? '身高约' + state.settings.heightCm + '厘米，' : '';
+    var prompt = '时尚穿搭全身照，' + modelDesc + heightDesc +
+      '站在明亮简洁的室内背景前，自然站姿微笑看镜头，全身完整入镜，' +
+      '身上穿着：' + desc + '。真实摄影质感，衣服细节清晰，比例自然。';
+    var res = await bridgeCall('generateTryOn', prompt);
+    state.builder.generating = false;
+    if (res.ok && res.image) { state.builder.tryOn = res.image; }
+    else toast(res.error || '生成失败，请稍后重试');
+    renderBuilder();
+  };
   $('#builderSave').onclick = async function () { await saveBuilderOutfit(false); };
   $('#builderWear').onclick = async function () { await saveBuilderOutfit(true); };
 }
@@ -419,7 +442,7 @@ async function saveBuilderOutfit(wear) {
   var items = builderItems();
   var outfit = {
     id: uid(), title: state.builder.title + ' ' + new Date().toLocaleDateString('zh-CN'),
-    flatPhoto: items[0] ? items[0].photo : '', tryOnPhoto: '',
+    flatPhoto: items[0] ? items[0].photo : '', tryOnPhoto: state.builder.tryOn || '',
     temp: currentTemp() === null ? '' : Math.round(currentTemp()) + '℃',
     garmentIds: items.map(function (g) { return g.id; }),
     date: new Date().toISOString().slice(0, 10), rating: '', createdAt: Date.now()
@@ -1265,7 +1288,7 @@ function viewProfile() {
     '<p class="muted" id="keyTestResult"></p></section>';
 
   html += '<section class="card"><h2>关于衣橱助理</h2>' +
-    '<p class="muted">版本 1.8 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
+    '<p class="muted">版本 1.9 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
     '<div class="btnrow"><button class="btn secondary" id="btnPrivacy">隐私说明</button></div></section>';
   return html;
 }

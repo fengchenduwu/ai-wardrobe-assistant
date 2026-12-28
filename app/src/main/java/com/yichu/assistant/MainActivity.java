@@ -377,6 +377,58 @@ public class MainActivity extends Activity {
                 callback(callbackId, payload);
             }).start();
         }
+        @JavascriptInterface
+        public void generateTryOn(final String callbackId, final String prompt) {
+            new Thread(() -> {
+                JSONObject payload = new JSONObject();
+                try {
+                    String key = prefs().getString("api_key", "");
+                    if (key == null || key.isEmpty()) {
+                        payload.put("ok", false);
+                        payload.put("error", "还没填智谱 Key，先到 AI 识别设置填好");
+                        payload.put("code", "no_key");
+                        callback(callbackId, payload);
+                        return;
+                    }
+                    JSONObject body = new JSONObject();
+                    body.put("model", "cogview-3-flash");
+                    body.put("prompt", prompt);
+                    body.put("size", "768x1344");
+                    ApiResult res = postJsonTo(
+                            "https://open.bigmodel.cn/api/paas/v4/images/generations", body, key);
+                    if (!res.ok) {
+                        payload.put("ok", false);
+                        payload.put("error", res.error);
+                        payload.put("code", res.code);
+                        callback(callbackId, payload);
+                        return;
+                    }
+                    JSONObject json = new JSONObject(res.body);
+                    String imgUrl = json.getJSONArray("data").getJSONObject(0).getString("url");
+                    HttpURLConnection conn = (HttpURLConnection) new URL(imgUrl).openConnection();
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(60000);
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    try (InputStream in = conn.getInputStream()) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                    }
+                    conn.disconnect();
+                    String b64 = android.util.Base64.encodeToString(
+                            bos.toByteArray(), android.util.Base64.NO_WRAP);
+                    payload.put("ok", true);
+                    payload.put("image", "data:image/png;base64," + b64);
+                } catch (Exception e) {
+                    try {
+                        payload.put("ok", false);
+                        payload.put("error", "生成失败，请稍后重试");
+                        payload.put("code", "gen_fail");
+                    } catch (Exception ignored) { }
+                }
+                callback(callbackId, payload);
+            }).start();
+        }
     }
 
     private static class ApiResult {
@@ -387,10 +439,14 @@ public class MainActivity extends Activity {
     }
 
     private ApiResult postJson(JSONObject body, String apiKey) {
+        return postJsonTo(API_URL, body, apiKey);
+    }
+
+    private ApiResult postJsonTo(String endpoint, JSONObject body, String apiKey) {
         ApiResult result = new ApiResult();
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(API_URL);
+            URL url = new URL(endpoint);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(20000);
