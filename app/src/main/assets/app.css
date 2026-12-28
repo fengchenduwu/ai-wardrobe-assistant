@@ -126,3 +126,15 @@ textarea{min-height:64px;resize:vertical}
 .bar-row .bn{width:52px;flex:none;color:var(--muted);font-size:13px}
 details summary{list-style:none}
 details summary::-webkit-details-marker{display:none}
+
+/* 整套展示：平铺拼图 */
+.flatlay { background:#fff; border-radius:18px; padding:14px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+.flatlay .fl-row { display:flex; justify-content:center; align-items:flex-end; gap:10px; width:100%; }
+.flatlay img { object-fit:contain; border-radius:10px; background:#fff; }
+.flatlay .fl-main { width:46%; max-height:190px; }
+.flatlay .fl-bottom { width:44%; max-height:200px; }
+.flatlay .fl-small { width:30%; max-height:110px; }
+.flatlay .fl-acc { width:24%; max-height:90px; }
+.builder-row { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line,#eee); }
+.builder-row img { width:54px; height:54px; object-fit:cover; border-radius:10px; background:#fff; }
+.builder-row .grow { flex:1; min-width:0; }

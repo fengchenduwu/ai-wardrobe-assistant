@@ -260,6 +260,7 @@ function viewToday() {
       '<p class="muted">' + pick.items.map(function (g) {
         return esc(L.CATEGORY_LABELS[g.category]) + '：' + esc(g.name || '未命名');
       }).join('　') + '</p>' +
+      '<div class="btnrow"><button class="btn" id="btnBuilderToday">整套展示 · 调整单件</button></div>' +
       '<div class="btnrow"><button class="btn secondary" id="btnAnother">换一套</button>' +
       '<button class="btn green" id="btnSaveOutfit">穿了，存图鉴</button></div>' +
       '<div class="btnrow"><button class="btn ghost small" data-feedback="搭配太灰了，要留一点亮色">太灰了</button>' +
@@ -294,6 +295,7 @@ function randomInspirationHtml() {
       '<p class="muted">' + state.randomPick.map(function (g) {
         return esc(L.CATEGORY_LABELS[g.category]) + '：' + esc(g.name || '未命名');
       }).join('　') + '</p>' +
+      '<div class="btnrow"><button class="btn" id="btnBuilderRandom">整套展示 · 调整单件</button></div>' +
       '<div class="btnrow"><button class="btn secondary" id="btnRandomAgain">再来一套</button>' +
       '<button class="btn green" id="btnRandomSave">喜欢，存图鉴</button></div>';
   }
@@ -308,6 +310,8 @@ function bindRandomInspiration() {
   }
   var b = $('#btnRandomOutfit'); if (b) b.onclick = gen;
   var b2 = $('#btnRandomAgain'); if (b2) b2.onclick = gen;
+  var br = $('#btnBuilderRandom');
+  if (br) br.onclick = function () { openOutfitBuilder(state.randomPick, '随机穿搭灵感'); };
   var bs = $('#btnRandomSave');
   if (bs) bs.onclick = async function () {
     var outfit = {
@@ -319,6 +323,119 @@ function bindRandomInspiration() {
     await idbPut('outfits', outfit); state.outfits.push(outfit);
     toast('已存进搭配图鉴');
   };
+}
+
+
+/* ---------- 整套展示 + 单件调整 ---------- */
+function openOutfitBuilder(items, title) {
+  state.builder = { ids: items.map(function (g) { return g.id; }), title: title || '整套穿搭' };
+  renderBuilder();
+}
+function builderItems() {
+  return state.builder.ids.map(function (id) {
+    return state.garments.find(function (g) { return g.id === id; });
+  }).filter(Boolean);
+}
+function flatlayHtml(items) {
+  function img(g, cls) { return g ? '<img class="' + cls + '" src="' + g.photo + '" alt="">' : ''; }
+  var byCat = {};
+  items.forEach(function (g) { (byCat[g.category] = byCat[g.category] || []).push(g); });
+  var row1 = (byCat.outer || []).concat(byCat.top || []);
+  var html = '<div class="flatlay">';
+  if (row1.length) html += '<div class="fl-row">' + row1.map(function (g) { return img(g, 'fl-main'); }).join('') + '</div>';
+  if (byCat.bottom) html += '<div class="fl-row">' + byCat.bottom.map(function (g) { return img(g, 'fl-bottom'); }).join('') + '</div>';
+  var row3 = (byCat.shoes || []).map(function (g) { return img(g, 'fl-small'); }).join('') +
+    (byCat.accessory || []).map(function (g) { return img(g, 'fl-acc'); }).join('');
+  if (row3) html += '<div class="fl-row">' + row3 + '</div>';
+  return html + '</div>';
+}
+function renderBuilder() {
+  var items = builderItems();
+  var present = {};
+  items.forEach(function (g) { present[g.category] = true; });
+  var addable = ['outer', 'accessory', 'shoes'].filter(function (c) {
+    return !present[c] && state.garments.some(function (g) { return g.category === c; });
+  });
+  var html = '<button class="close">✕</button><h2>' + esc(state.builder.title) + '</h2>' +
+    flatlayHtml(items) +
+    '<p class="muted">上面是整套平铺效果，下面每件可以单独换、拿掉，或加一件。</p>' +
+    items.map(function (g, idx) {
+      var alts = state.garments.filter(function (x) {
+        return x.category === g.category && state.builder.ids.indexOf(x.id) < 0;
+      }).length;
+      var detail = [g.color, g.season,
+        (g.tempMin !== '' && g.tempMin !== undefined && g.tempMax !== '' && g.tempMax !== undefined)
+          ? g.tempMin + '~' + g.tempMax + '℃' : '',
+        (g.styleTags || []).join(' '), '穿过' + (g.wearCount || 0) + '次'].filter(Boolean).join(' · ');
+      return '<div class="builder-row"><img src="' + g.photo + '" alt="">' +
+        '<div class="grow"><b>' + esc(L.CATEGORY_LABELS[g.category]) + '：' + esc(g.name || '未命名') + '</b>' +
+        '<div class="muted">' + esc(detail) + '</div></div>' +
+        '<button class="btn secondary small" data-swap="' + idx + '"' + (alts ? '' : ' disabled') + '>换一件</button>' +
+        '<button class="btn ghost small" data-remove="' + idx + '">拿掉</button></div>';
+    }).join('') +
+    (addable.length ? '<div class="btnrow">' + addable.map(function (c) {
+      return '<button class="btn secondary small" data-add="' + c + '">+ 加' + L.CATEGORY_LABELS[c] + '</button>';
+    }).join('') + '</div>' : '') +
+    '<div class="btnrow"><button class="btn secondary" id="builderSave">存图鉴</button>' +
+    '<button class="btn green" id="builderWear">今天就穿这套</button></div>';
+  openModal(html);
+  $$('[data-swap]').forEach(function (b) {
+    b.onclick = function () {
+      var idx = Number(b.dataset.swap);
+      var cur = builderItems()[idx];
+      var alts = state.garments.filter(function (x) {
+        return x.category === cur.category && state.builder.ids.indexOf(x.id) < 0;
+      });
+      if (!alts.length) { toast('衣柜里没有其他' + L.CATEGORY_LABELS[cur.category] + '可换'); return; }
+      var temp = currentTemp();
+      var fits = alts.filter(function (x) { return L.tempFits(x, temp); });
+      var pool = fits.length ? fits : alts;
+      var next = pool[Math.floor(Math.random() * pool.length)];
+      state.builder.ids[idx] = next.id;
+      renderBuilder();
+    };
+  });
+  $$('[data-remove]').forEach(function (b) {
+    b.onclick = function () {
+      if (state.builder.ids.length <= 2) { toast('至少留两件才是一套'); return; }
+      state.builder.ids.splice(Number(b.dataset.remove), 1);
+      renderBuilder();
+    };
+  });
+  $$('[data-add]').forEach(function (b) {
+    b.onclick = function () {
+      var pool = state.garments.filter(function (x) {
+        return x.category === b.dataset.add && state.builder.ids.indexOf(x.id) < 0;
+      });
+      if (!pool.length) return;
+      state.builder.ids.push(pool[Math.floor(Math.random() * pool.length)].id);
+      renderBuilder();
+    };
+  });
+  $('#builderSave').onclick = async function () { await saveBuilderOutfit(false); };
+  $('#builderWear').onclick = async function () { await saveBuilderOutfit(true); };
+}
+async function saveBuilderOutfit(wear) {
+  var items = builderItems();
+  var outfit = {
+    id: uid(), title: state.builder.title + ' ' + new Date().toLocaleDateString('zh-CN'),
+    flatPhoto: items[0] ? items[0].photo : '', tryOnPhoto: '',
+    temp: currentTemp() === null ? '' : Math.round(currentTemp()) + '℃',
+    garmentIds: items.map(function (g) { return g.id; }),
+    date: new Date().toISOString().slice(0, 10), rating: '', createdAt: Date.now()
+  };
+  await idbPut('outfits', outfit); state.outfits.push(outfit);
+  if (wear) {
+    for (var i = 0; i < items.length; i++) {
+      var g = items[i];
+      g.wearCount = (g.wearCount || 0) + 1;
+      g.wearsSinceWash = (g.wearsSinceWash || 0) + 1;
+      g.lastWornAt = Date.now();
+      await idbPut('garments', g);
+    }
+  }
+  closeModal(); render();
+  toast(wear ? '就穿这套，已存图鉴，穿着次数记上了' : '已存进搭配图鉴');
 }
 
 function bindToday() {
@@ -346,6 +463,8 @@ function bindToday() {
     }
     toast('已记进缺口清单');
   };
+  var bt = $('#btnBuilderToday');
+  if (bt) bt.onclick = function () { openOutfitBuilder(state.todayPick.items, '今天就穿这套'); };
   var save = $('#btnSaveOutfit');
   if (save) save.onclick = async function () {
     var pick = state.todayPick;
@@ -1146,7 +1265,7 @@ function viewProfile() {
     '<p class="muted" id="keyTestResult"></p></section>';
 
   html += '<section class="card"><h2>关于衣橱助理</h2>' +
-    '<p class="muted">版本 1.7 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
+    '<p class="muted">版本 1.8 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
     '<div class="btnrow"><button class="btn secondary" id="btnPrivacy">隐私说明</button></div></section>';
   return html;
 }
