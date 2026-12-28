@@ -689,23 +689,34 @@ function showImportChoice() {
     '<p class="muted">自动识别名称、分类、颜色、适合温度，你确认一下就行，省事。' +
     '<b>提示：AI 分析会把衣服照片发送到外部 AI 服务（智谱）处理，照片会离开你的手机。</b>' +
     '介意的话选下面的手动填写，照片一步都不出手机。</p>' +
-    (ns.hasKey
-      ? '<div class="btnrow"><button class="btn" id="qChooseAi">用 AI 自动分析</button></div>'
-      : '<p class="muted">还没填智谱 Key，先到「模特卡」页的「AI 识别设置」填好才能用。</p>') +
+    '<div class="btnrow"><button class="btn" id="qChooseAi">' +
+    (ns.hasKey ? '用 AI 自动分析' : '先填智谱 Key，再用 AI 分析') + '</button></div>' +
+    (ns.hasKey ? '' : '<p class="muted">还没填智谱 Key，点上面按钮去「AI 识别设置」填，填好自动回到这里，照片不用重新拍。</p>') +
     '</section>' +
     '<section class="card"><h3>手动填写</h3>' +
     '<p class="muted">自己填名称和分类，照片只存在这台手机里，不发送给任何外部服务。</p>' +
     '<div class="btnrow"><button class="btn secondary" id="qChooseManual">手动填写</button></div></section>' +
     '<label class="f"><input type="checkbox" id="qRemember" style="width:auto"> 记住我的选择，以后不再问</label>';
   openModal(html);
-  var aiBtn = $('#qChooseAi');
-  if (aiBtn) aiBtn.onclick = async function () {
-    if ($('#qRemember').checked) { state.settings.aiMode = 'ai'; await saveSettings(); }
-    showImportQueue(); runImportQueue();
+  $('#qChooseAi').onclick = function () {
+    try {
+      if ($('#qRemember').checked) { state.settings.aiMode = 'ai'; saveSettings().catch(function () {}); }
+      if (!nativeSettings().hasKey) {
+        toast('先填智谱 Key，填好自动回到导入');
+        closeModal(); switchTab('profile');
+        setTimeout(function () {
+          var el = $('#pfApiKey'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 350);
+        return;
+      }
+      showImportQueue(); runImportQueue();
+    } catch (e) { toast('出错了：' + (e && e.message ? e.message : e)); }
   };
-  $('#qChooseManual').onclick = async function () {
-    if ($('#qRemember').checked) { state.settings.aiMode = 'manual'; await saveSettings(); }
-    markQueueManual(); showImportQueue();
+  $('#qChooseManual').onclick = function () {
+    try {
+      if ($('#qRemember').checked) { state.settings.aiMode = 'manual'; saveSettings().catch(function () {}); }
+      markQueueManual(); showImportQueue();
+    } catch (e) { toast('出错了：' + (e && e.message ? e.message : e)); }
   };
 }
 
@@ -1135,7 +1146,7 @@ function viewProfile() {
     '<p class="muted" id="keyTestResult"></p></section>';
 
   html += '<section class="card"><h2>关于衣橱助理</h2>' +
-    '<p class="muted">版本 1.6 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
+    '<p class="muted">版本 1.7 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
     '<div class="btnrow"><button class="btn secondary" id="btnPrivacy">隐私说明</button></div></section>';
   return html;
 }
@@ -1212,7 +1223,10 @@ function bindProfile() {
     var model = $('#pfModel').value.trim() || 'glm-4.6v-flash';
     if (window.AndroidBridge && window.AndroidBridge.saveApiSettings) {
       window.AndroidBridge.saveApiSettings(key, model);
-      state.settings.aiMode = ($('#pfAiMode') || {}).value || state.settings.aiMode; saveSettings(); toast('已保存'); setTimeout(render, 300);
+      state.settings.aiMode = ($('#pfAiMode') || {}).value || state.settings.aiMode; saveSettings();
+      if (key && importQueue.some(function (q) { return q.status === 'wait'; })) {
+        toast('Key 已保存，回到导入选择'); setTimeout(showImportChoice, 400);
+      } else { toast('已保存'); setTimeout(render, 300); }
     } else toast('请在 App 内打开再设置');
   };
   $('#btnTestKey').onclick = async function () {
