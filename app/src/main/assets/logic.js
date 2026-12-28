@@ -1,14 +1,18 @@
 /* AI穿搭助理 - 纯逻辑层（浏览器与 Node 测试共用） */
 (function (global) {
   'use strict';
-  var CATEGORIES = ['top', 'bottom', 'outer', 'shoes', 'accessory'];
-  var CATEGORY_LABELS = { top: '上装', bottom: '下装', outer: '外套', shoes: '鞋子', accessory: '配饰' };
+  var CATEGORIES = ['top', 'bottom', 'outer', 'shoes', 'accessory', 'intimate'];
+  var CATEGORY_LABELS = { top: '上装', bottom: '下装', outer: '外套', shoes: '鞋子', accessory: '配饰', intimate: '贴身' };
   var CATEGORY_ALIASES = {
     '上装': 'top', '上衣': 'top', 'top': 'top',
     '下装': 'bottom', '下衣': 'bottom', '裤子': 'bottom', 'bottom': 'bottom',
     '外套': 'outer', 'outer': 'outer',
     '鞋子': 'shoes', '鞋': 'shoes', 'shoes': 'shoes',
-    '配饰': 'accessory', '配件': 'accessory', 'accessory': 'accessory'
+    '配饰': 'accessory', '配件': 'accessory', 'accessory': 'accessory',
+    '丝袜': 'accessory', '连裤袜': 'accessory', '打底裤': 'accessory',
+    '贴身': 'intimate', '内衣': 'intimate', '内裤': 'intimate', '文胸': 'intimate',
+    '胸罩': 'intimate', '袜子': 'intimate', '打底': 'intimate', '睡衣': 'intimate',
+    '家居服': 'intimate', 'intimate': 'intimate'
   };
   var SEED_RULES = [
     '问「今天穿什么」时直接挑好一套，不让用户自己选',
@@ -25,7 +29,8 @@
   }
 
   function categoryCounts(garments) {
-    var counts = { all: 0, top: 0, bottom: 0, outer: 0, shoes: 0, accessory: 0 };
+    var counts = { all: 0 };
+    CATEGORIES.forEach(function (c) { counts[c] = 0; });
     (garments || []).forEach(function (g) {
       counts.all += 1;
       if (counts.hasOwnProperty(g.category)) counts[g.category] += 1;
@@ -199,7 +204,8 @@
 
   /* 清洗追踪：穿满 washEvery 次（默认3）提醒洗 */
   function needsWash(g) {
-    var every = Number(g && g.washEvery) > 0 ? Number(g.washEvery) : 3;
+    var every = Number(g && g.washEvery) > 0 ? Number(g.washEvery)
+      : (g && g.category === 'intimate' ? 1 : 3);
     return (Number(g && g.wearsSinceWash) || 0) >= every;
   }
 
@@ -229,7 +235,8 @@
       ['bottom', Math.max(1, Math.ceil(days / 3))],
       ['outer', temp === null || temp === undefined || temp < 18 ? Math.max(1, Math.ceil(days / 4)) : 0],
       ['shoes', days > 3 ? 2 : 1],
-      ['accessory', Math.min(3, Math.ceil(days / 2))]
+      ['accessory', Math.min(3, Math.ceil(days / 2))],
+      ['intimate', days]
     ];
     var items = [], missing = [];
     plan.forEach(function (row) {

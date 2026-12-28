@@ -513,7 +513,7 @@ function garmentFormHtml(g, prefix) {
     '<div><label class="f">风格标签（逗号分隔）</label><input type="text" id="' + prefix + 'Tags" value="' + esc((g.styleTags || []).join(',')) + '"></div></div>' +
     '<div class="row2"><div><label class="f">购入价格 ¥（可选）</label><input type="number" id="' + prefix + 'Price" value="' + esc(g.price) + '"></div>' +
     '<div><label class="f">穿着次数</label><input type="number" id="' + prefix + 'Wear" value="' + esc(g.wearCount || 0) + '"></div></div>' +
-    '<div class="row2"><div><label class="f">穿几次洗一次</label><input type="number" id="' + prefix + 'WashEvery" value="' + esc(g.washEvery || 3) + '"></div>' +
+    '<div class="row2"><div><label class="f">穿几次洗一次</label><input type="number" id="' + prefix + 'WashEvery" value="' + esc(g.washEvery || (g.category === 'intimate' ? 1 : 3)) + '"></div>' +
     '<div><label class="f">距上次洗穿了几次</label><input type="number" id="' + prefix + 'SinceWash" value="' + esc(g.wearsSinceWash || 0) + '"></div></div>' +
 
     '<label class="f">备注</label><textarea id="' + prefix + 'Note">' + esc(g.note || '') + '</textarea>';
@@ -1135,7 +1135,7 @@ function viewProfile() {
     '<p class="muted" id="keyTestResult"></p></section>';
 
   html += '<section class="card"><h2>关于衣橱助理</h2>' +
-    '<p class="muted">版本 1.5 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
+    '<p class="muted">版本 1.6 · 帮你看清自己到底有多少衣服，每天按天气挑好一套。</p>' +
     '<div class="btnrow"><button class="btn secondary" id="btnPrivacy">隐私说明</button></div></section>';
   return html;
 }

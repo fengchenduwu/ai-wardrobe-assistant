@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     String prompt = "你是一个衣物识别助手。看这张衣服照片，只返回一个 JSON 对象，不要任何解释文字，不要 markdown 代码块。"
-                            + "字段：name（简短中文名称，如\"黑色羽绒服\"）、category（只能是 上装/下装/外套/鞋子/配饰 之一）、"
+                            + "字段：name（简短中文名称，如\"黑色羽绒服\"）、category（只能是 上装/下装/外套/鞋子/配饰/贴身 之一；内衣内裤袜子睡衣归贴身，丝袜归配饰）、"
                             + "color（主色中文）、tempMin（适合温度下限，数字，摄氏度）、tempMax（适合温度上限，数字）、"
                             + "season（春/夏/秋/冬/春秋 之一）、styleTags（风格标签数组，2到4个中文短词）。";
                     JSONObject body = new JSONObject();

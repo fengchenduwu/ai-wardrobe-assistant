@@ -11,7 +11,7 @@ check('categoryCounts', () => {
     { category: 'top' }, { category: 'top' }, { category: 'bottom' },
     { category: 'shoes' }, { category: 'accessory' }
   ]);
-  assert.deepStrictEqual(c, { all: 5, top: 2, bottom: 1, outer: 0, shoes: 1, accessory: 1 });
+  assert.deepStrictEqual(c, { all: 5, top: 2, bottom: 1, outer: 0, shoes: 1, accessory: 1, intimate: 0 });
   assert.strictEqual(L.categoryCounts([]).all, 0);
 });
 
