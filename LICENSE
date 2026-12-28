@@ -1,0 +1,11 @@
+Copyright (c) 2026 fengchenduwu
+
+All rights reserved.
+
+No part of this repository, including source code, documentation, and
+assets, may be copied, modified, distributed, sublicensed, or used for
+commercial purposes without prior written permission of the copyright holder.
+
+Third-party components referenced by this project (u2netp model,
+ONNX Runtime) remain under their respective open-source licenses
+(Apache-2.0 and MIT) and are not covered by this notice.
